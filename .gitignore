@@ -10,3 +10,10 @@ __pycache__/
 
 # Local data and outputs (added as the pipeline grows)
 data/
+
+# Frontend
+node_modules/
+coverage/
+*.tsbuildinfo
+.DS_Store
+.env.*
