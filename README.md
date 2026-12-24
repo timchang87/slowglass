@@ -1,69 +1,53 @@
-# Slowglass Studio
+# Slowglass
 
-A desktop studio companion for relearning music production in Ableton Live 12 Lite. It finds study material, mirrors your set, versions your ideas, and teaches through hints rather than answers. The tool shows; you act.
+**Web pages in, books out.**
 
-- Plan (architecture, data model, wireframes, roadmap): [`docs/plan.html`](docs/plan.html)
-- Spec and tickets: Linear, project **Slowglass Studio** ([SLO-5](https://linear.app/slowglass/issue/SLO-5/spec-slowglass-studio-v1))
+A personal EPUB reader, served from a Mac mini at home. It turns web pages into EPUBs, and you read, highlight and annotate them on a phone or MacBook, online or offline.
 
-## Layout
+The full requirements live in the [product requirements doc](https://claude.ai/artifact/2GoxZYERMP7uikHTNQVj38).
 
-| Folder | What it is |
-|---|---|
-| `sidecar/` | Python service (FastAPI + MCP + SQLite). All logic lives here. Managed with `uv`. |
-| `app/` | Electron shell with a React renderer. Starts and supervises the sidecar. |
-| `docs/` | Plan and agent-skill configuration. |
+## Why
 
-## Prerequisites
+Most of what I read is Substack posts and developer blogs, and a browser tab is a poor place to read them closely. As EPUBs they get what a normal book has: highlights, notes, bookmarks, offline reading and a saved place on every device.
 
-- macOS with [uv](https://docs.astral.sh/uv/) (`brew install uv`)
-- Node 22 (`app/.nvmrc`)
+The top priority is converting web pages well. ElevenReader's conversion is the quality bar.
 
-## Run
+## The shape of it
 
-```sh
-cd app
-npm install
-npm start          # builds, opens the window, starts the sidecar
+```
+capture   →   convert   →   store   →   read
+(link,        (clean         (Mac mini,   (phone or MacBook,
+ extension,    EPUB)          Postgres)    offline first, synced)
+ Shortcut)
 ```
 
-The sidecar can also run on its own:
+1. **Capture.** Paste a link for a public page. For paid posts, send the page from a logged-in browser: an extension on the MacBook, a Shortcut on the iPhone.
+2. **Convert.** Keep the text, headings, lists, quotes, images, captions, footnotes and code. Remove navigation, ads, subscribe boxes and share buttons. AI may choose what to keep, but never rewrites the text.
+3. **Store.** Each conversion is a new version, never an overwrite, so highlights don't break.
+4. **Read.** Highlights, bookmarks, notes in a side panel, a dictionary and AI help on a selected passage, all working offline and syncing when the connection returns.
 
-```sh
-cd sidecar
-uv run slowglass   # serves http://127.0.0.1:47821 (health at /health, MCP at /mcp)
-```
+## Scope
 
-Data lives in `~/Music/slowglass/` (the SQLite database is created and migrated on first run).
+- **In:** one reader (me), a phone and a MacBook, EPUB uploads, AI explanations (local model first, Claude as fallback), and a short daily list of suggested articles.
+- **Out for now:** audio, other users, a native iOS app, and DRM-protected books.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `SLOWGLASS_HOME` | `~/Music/slowglass` | Where the database and library live |
-| `SLOWGLASS_PORT` | `47821` | Localhost port for HTTP and MCP |
-| `SLOWGLASS_SIDECAR_DIR` | `../sidecar` from the app | Sidecar project the app launches |
-| `SLOWGLASS_UV` | `uv` | Path to `uv` if it isn't on `PATH` |
+## Proposed stack
 
-The app also sets `SLOWGLASS_INSTANCE` (a per-launch token the sidecar echoes from `/health`, so another process on the port is never mistaken for it) and `SLOWGLASS_PARENT_PID` (the sidecar exits if the app process disappears). Claude's MCP tools are available whenever the sidecar is running; `.mcp.json` assumes the default port.
+- **App:** an installable web app (PWA) in React and TypeScript that works on the device first and uses the network only to sync.
+- **Rendering:** [foliate-js](https://github.com/johnfactotum/foliate-js), pinned to one version.
+- **Server:** FastAPI (Python) and Postgres, with EPUBs stored as files. Its OpenAPI spec is the contract the app's client is generated from.
+- **Hosting:** Docker on an M4 Mac mini (24 GB), reached over Tailscale with HTTPS. CI/CD through GitHub Actions.
 
-## Connect Claude Code
+## Build order
 
-The repo's `.mcp.json` registers the sidecar as an MCP server named `slowglass`:
+Conversion comes first: it is the top priority and the main risk, and it can be tested in Apple Books before the reader exists.
 
-1. Start the app (or `uv run slowglass` in `sidecar/`).
-2. Open Claude Code in this repo and approve the `slowglass` server when asked (or check with `/mcp`).
-3. Claude can now call the sidecar's tools, starting with `health`.
-
-To add it outside this repo: `claude mcp add --transport http slowglass http://127.0.0.1:47821/mcp`.
-
-## Test
-
-```sh
-cd sidecar
-uv run pytest      # sidecar through its public HTTP and MCP interface
-uv run mypy        # strict type check
-
-cd ../app
-npm run typecheck
-npm run test:e2e   # builds, then Playwright launches the real app and sidecar
-```
-
-Tests exercise behaviour through public interfaces only: HTTP and MCP for the sidecar, the running window for the app. Test doubles are allowed only at the outside-world ports (`LiveBridge`, `AudioSource`, `HttpFetcher`, `GitRemote`) as they arrive.
+1. Substack converter
+2. Conversion test set
+3. Server and basic reader
+4. Offline reading
+5. Highlights, bookmarks and side-panel notes
+6. Sync
+7. Paid-post capture
+8. Dictionary and AI
+9. Discovery

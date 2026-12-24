@@ -1,0 +1,12 @@
+# Local environment (rebuilt by uv, never commit)
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Secrets: API keys must never be committed
+.env
+
+# Local data and outputs (added as the pipeline grows)
+data/
